@@ -11,11 +11,11 @@ public record UserCredentialsRequest(
         Long userId,
 
         @NotBlank(message = "Login must not be blank")
-        @Size(max = 100, message = "Login must not exceed 100 characters")
+        @Size(min = 3, max = 100, message = "Login must be between 3 and 100 characters")
         String login,
 
         @NotBlank(message = "Password must not be blank")
-        @Size(max = 100, message = "Password must not exceed 100 characters")
+        @Size(min = 3, max = 72)
         String password
 ) {
 }

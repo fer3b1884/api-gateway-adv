@@ -1,14 +1,15 @@
 services:
   api-gateway:
     build: .
-    image: api-gateway-adv-app:latest
+    container_name: api-gateway-app
     ports:
-      - "8080:8080"
+      - "${DOCKER_HOST_PORT:-8080}:8080"
     environment:
       SPRING_PROFILES_ACTIVE: docker
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
-      USER_SERVICE_BASE_URL: http://user-service:8080
-      AUTHENTICATION_SERVICE_BASE_URL: http://authentication-service:8080
+      SERVER_PORT: 8080
+
+      DOCKER_JWT_SECRET: ${DOCKER_JWT_SECRET}
+      DOCKER_INTERNAL_SERVICE_SECRET: ${DOCKER_INTERNAL_SERVICE_SECRET}
     depends_on:
       user-service:
         condition: service_started
@@ -16,18 +17,26 @@ services:
         condition: service_started
 
   user-service:
-    image: user-service-adv-app:latest
-    ports:
-      - "8081:8080"
+    build: ../user-service-adv
+    container_name: user-service-app
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8080
+
       DOCKER_DB_URL: ${USER_DB_URL}
       DOCKER_DB_USERNAME: ${USER_DB_USERNAME}
       DOCKER_DB_PASSWORD: ${USER_DB_PASSWORD}
+
       DOCKER_REDIS_HOST: ${USER_REDIS_HOST}
       DOCKER_REDIS_PORT: ${USER_REDIS_PORT}
+
       DOCKER_JWT_SECRET: ${DOCKER_JWT_SECRET}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
+      DOCKER_INTERNAL_SERVICE_SECRET: ${DOCKER_INTERNAL_SERVICE_SECRET}
+
+      ADMIN_USER_ID: ${ADMIN_USER_ID}
+      ADMIN_NAME: ${ADMIN_NAME}
+      ADMIN_SURNAME: ${ADMIN_SURNAME}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
     depends_on:
       user-postgres:
         condition: service_healthy
@@ -35,15 +44,22 @@ services:
         condition: service_healthy
 
   authentication-service:
-    image: authentication-service-adv-app:latest
-    ports:
-      - "8082:8080"
+    build: ../authentication-service-adv
+    container_name: auth-service-app
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8080
+
       DOCKER_DB_URL: ${AUTH_DB_URL}
       DOCKER_DB_USERNAME: ${AUTH_DB_USERNAME}
       DOCKER_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+
       DOCKER_JWT_SECRET: ${DOCKER_JWT_SECRET}
+      DOCKER_INTERNAL_SERVICE_SECRET: ${DOCKER_INTERNAL_SERVICE_SECRET}
+
+      ADMIN_USER_ID: ${ADMIN_USER_ID}
+      ADMIN_LOGIN: ${ADMIN_LOGIN}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
     depends_on:
       auth-postgres:
         condition: service_healthy

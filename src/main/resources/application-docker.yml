@@ -3,3 +3,11 @@ services:
     base-url: http://user-service:8080
   authentication:
     base-url: http://authentication-service:8080
+
+security:
+  jwt:
+    secret: ${DOCKER_JWT_SECRET}
+
+app:
+  internal:
+    secret: ${DOCKER_INTERNAL_SERVICE_SECRET}
