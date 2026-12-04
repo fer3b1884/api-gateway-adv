@@ -1,0 +1,13 @@
+services:
+  user:
+    base-url: http://localhost:${USER_SERVICE_HOST}
+  authentication:
+    base-url: http://localhost:${AUTH_SERVICE_HOST}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+
+app:
+  internal:
+    secret: ${INTERNAL_SERVICE_SECRET}

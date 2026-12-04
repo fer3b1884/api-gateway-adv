@@ -1,0 +1,21 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway-adv
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          default-filters:
+            - RemoveRequestHeader=X-Internal-Secret
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 3s
+          routes:
+            - id: user-service
+              uri: ${services.user.base-url}
+              predicates:
+                - Path=/api/v1/users/**,/api/v1/payment-cards/**
