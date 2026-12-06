@@ -1,4 +1,4 @@
-package by.shved.apigatewayadv.service;
+package by.shved.apigatewayadv.service.impl;
 
 import by.shved.apigatewayadv.client.AuthenticationServiceClient;
 import by.shved.apigatewayadv.client.UserServiceClient;
@@ -13,23 +13,25 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.time.LocalDate;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class RegistrationServiceTest {
+class RegistrationServiceImplTest {
     @Mock
     private UserServiceClient userServiceClient;
     @Mock
     private AuthenticationServiceClient authenticationServiceClient;
     @InjectMocks
-    private RegistrationService registrationService;
+    private RegistrationServiceImpl registrationService;
 
     private RegistrationRequest registrationRequest;
     private UserResponse userResponse;
@@ -56,10 +58,8 @@ class RegistrationServiceTest {
 
     @Test
     void register_shouldReturnRegistrationResponse_whenRegistrationIsSuccessful() {
-        when(userServiceClient.createUser(any(UserRequest.class)))
-                .thenReturn(Mono.just(userResponse));
-        when(authenticationServiceClient.saveCredentials(any(UserCredentialsRequest.class)))
-                .thenReturn(Mono.empty());
+        when(userServiceClient.createUser(any(UserRequest.class))).thenReturn(Mono.just(userResponse));
+        when(authenticationServiceClient.saveCredentials(any(UserCredentialsRequest.class))).thenReturn(Mono.empty());
 
         Mono<RegistrationResponse> result = registrationService.register(registrationRequest);
 
@@ -74,15 +74,15 @@ class RegistrationServiceTest {
                 })
                 .verifyComplete();
         verify(userServiceClient, times(1)).createUser(any(UserRequest.class));
-        verify(authenticationServiceClient, times(1)).saveCredentials(any(UserCredentialsRequest.class));
+        verify(authenticationServiceClient, times(1))
+                .saveCredentials(any(UserCredentialsRequest.class));
         verify(userServiceClient, never()).deleteUser(anyLong());
     }
 
     @Test
     void register_shouldPropagateError_whenUserCreationFails() {
         RuntimeException expectedException = new RuntimeException("User Service is unavailable");
-        when(userServiceClient.createUser(any(UserRequest.class)))
-                .thenReturn(Mono.error(expectedException));
+        when(userServiceClient.createUser(any(UserRequest.class))).thenReturn(Mono.error(expectedException));
 
         Mono<RegistrationResponse> result = registrationService.register(registrationRequest);
 
@@ -97,52 +97,54 @@ class RegistrationServiceTest {
     @Test
     void register_shouldDeleteCreatedUser_whenCredentialsSavingFails() {
         RuntimeException expectedException = new RuntimeException("Credentials saving failed");
-        when(userServiceClient.createUser(any(UserRequest.class)))
-                .thenReturn(Mono.just(userResponse));
+        when(userServiceClient.createUser(any(UserRequest.class))).thenReturn(Mono.just(userResponse));
         when(authenticationServiceClient.saveCredentials(any(UserCredentialsRequest.class)))
                 .thenReturn(Mono.error(expectedException));
-        when(userServiceClient.deleteUser(userResponse.id()))
-                .thenReturn(Mono.empty());
+        when(userServiceClient.deleteUser(userResponse.id())).thenReturn(Mono.empty());
 
         Mono<RegistrationResponse> result = registrationService.register(registrationRequest);
 
         StepVerifier.create(result)
                 .expectErrorMatches(error -> error == expectedException)
                 .verify();
+        assertEquals(0, expectedException.getSuppressed().length);
         verify(userServiceClient, times(1)).createUser(any(UserRequest.class));
         verify(authenticationServiceClient, times(1)).saveCredentials(any(UserCredentialsRequest.class));
         verify(userServiceClient, times(1)).deleteUser(userResponse.id());
     }
 
     @Test
-    void register_shouldPropagateOriginalError_whenRollbackSucceeds() {
+    void register_shouldRetryRollbackAndSucceed_whenDeleteUserFailsTemporarily() {
         RuntimeException credentialsException = new RuntimeException("Credentials saving failed");
-        when(userServiceClient.createUser(any(UserRequest.class)))
-                .thenReturn(Mono.just(userResponse));
+        AtomicInteger deleteAttempts = new AtomicInteger(0);
+        when(userServiceClient.createUser(any(UserRequest.class))).thenReturn(Mono.just(userResponse));
         when(authenticationServiceClient.saveCredentials(any(UserCredentialsRequest.class)))
                 .thenReturn(Mono.error(credentialsException));
         when(userServiceClient.deleteUser(userResponse.id()))
-                .thenReturn(Mono.empty());
+                .thenReturn(Mono.defer(() -> {
+                    if (deleteAttempts.incrementAndGet() < 3) {
+                        return Mono.error(new RuntimeException("Temporary network glitch"));
+                    }
+                    return Mono.empty();
+                }));
 
         Mono<RegistrationResponse> result = registrationService.register(registrationRequest);
 
         StepVerifier.create(result)
                 .expectErrorMatches(error -> error == credentialsException)
                 .verify();
+        assertEquals(3, deleteAttempts.get());
         assertEquals(0, credentialsException.getSuppressed().length);
-        verify(userServiceClient).deleteUser(userResponse.id());
     }
 
     @Test
-    void register_shouldAddRollbackErrorAsSuppressed_whenRollbackFails() {
+    void register_shouldAddRollbackErrorAsSuppressed_whenRollbackFailsAfterRetries() {
         RuntimeException credentialsException = new RuntimeException("Credentials saving failed");
         RuntimeException rollbackException = new RuntimeException("User deletion failed");
-        when(userServiceClient.createUser(any(UserRequest.class)))
-                .thenReturn(Mono.just(userResponse));
+        when(userServiceClient.createUser(any(UserRequest.class))).thenReturn(Mono.just(userResponse));
         when(authenticationServiceClient.saveCredentials(any(UserCredentialsRequest.class)))
                 .thenReturn(Mono.error(credentialsException));
-        when(userServiceClient.deleteUser(userResponse.id()))
-                .thenReturn(Mono.error(rollbackException));
+        when(userServiceClient.deleteUser(userResponse.id())).thenReturn(Mono.error(rollbackException));
 
         Mono<RegistrationResponse> result = registrationService.register(registrationRequest);
 
@@ -150,7 +152,8 @@ class RegistrationServiceTest {
                 .expectErrorMatches(error -> error == credentialsException)
                 .verify();
         assertEquals(1, credentialsException.getSuppressed().length);
-        assertSame(rollbackException, credentialsException.getSuppressed()[0]);
-        verify(userServiceClient).deleteUser(userResponse.id());
+        Throwable suppressed = credentialsException.getSuppressed()[0];
+        assertTrue(Exceptions.isRetryExhausted(suppressed));
+        assertSame(rollbackException, suppressed.getCause());
     }
 }
