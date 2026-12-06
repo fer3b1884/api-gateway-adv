@@ -31,3 +31,19 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Logs ###
+logs/
+*.log
+
+### Environment variables ###
+.env
+.env.*
+!.env.example
+
+### Maven wrapper ###
+mvnw
+mvnw.cmd
+.mvn/
+
+.DS_Store
