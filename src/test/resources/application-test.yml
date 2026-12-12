@@ -1,0 +1,7 @@
+security:
+  jwt:
+    secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+
+app:
+  internal:
+    secret: test-internal-service-secret-at-least-32-chars
