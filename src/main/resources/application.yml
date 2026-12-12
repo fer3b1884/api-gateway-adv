@@ -9,8 +9,6 @@ spring:
     gateway:
       server:
         webflux:
-          default-filters:
-            - RemoveRequestHeader=X-Internal-Secret
           httpclient:
             connect-timeout: 2000
             response-timeout: 3s

@@ -62,7 +62,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return reject(sanitizedExchange, "Bearer token is empty");
         }
 
-        var payload = jwtService.parseAndValidate(token, "ACCESS");
+        var payload = jwtService.parseAndValidate(token, JwtService.TOKEN_TYPE_ACCESS);
         if (payload.isEmpty()) {
             return reject(sanitizedExchange, "Invalid or expired JWT token");
         }

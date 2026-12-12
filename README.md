@@ -17,7 +17,12 @@ Single entry point for the microservices system built with Spring Cloud Gateway 
    cp .env.example .env
    ```
 
-3. Build images and start all services with one command:
+3. Generate a 256-bit Base64 JWT secret and set the same value in `DOCKER_JWT_SECRET` (and `JWT_SECRET` for local runs) across all services (API Gateway, User Service, Authentication Service etc.):
+   ```bash
+   openssl rand -base64 32
+   ```
+   
+4. Build images and start all services with one command:
    ```bash
    docker compose up --build -d
    ```

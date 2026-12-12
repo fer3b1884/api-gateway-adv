@@ -18,9 +18,6 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class AuthenticationServiceImpl implements AuthenticationService {
-    private static final String ACCESS_TOKEN_TYPE = "ACCESS";
-    private static final String REFRESH_TOKEN_TYPE = "REFRESH";
-
     private final AuthenticationServiceClient authenticationServiceClient;
     private final UserServiceClient userServiceClient;
     private final JwtService jwtService;
@@ -29,7 +26,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     public Mono<TokenResponse> login(LoginRequest request) {
         return authenticationServiceClient.login(request)
                 .flatMap(tokens -> {
-                    Long userId = jwtService.parseAndValidate(tokens.accessToken(), ACCESS_TOKEN_TYPE)
+                    Long userId = jwtService.parseAndValidate(tokens.accessToken(), JwtService.TOKEN_TYPE_ACCESS)
                             .map(JwtPayload::userId)
                             .orElseThrow(() -> new IllegalStateException("Invalid access token returned by auth service"));
                     return ensureUserIsActive(userId).thenReturn(tokens);
@@ -38,7 +35,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Override
     public Mono<TokenResponse> refresh(RefreshTokenRequest request) {
-        Optional<JwtPayload> refreshPayload = jwtService.parseAndValidate(request.refreshToken(), REFRESH_TOKEN_TYPE);
+        Optional<JwtPayload> refreshPayload = jwtService.parseAndValidate(request.refreshToken(), JwtService.TOKEN_TYPE_REFRESH);
         if (refreshPayload.isEmpty()) {
             return authenticationServiceClient.refresh(request);
         }

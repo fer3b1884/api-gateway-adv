@@ -10,6 +10,8 @@ import by.shved.apigatewayadv.service.RegistrationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
 
@@ -52,7 +54,9 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     private Mono<RegistrationResponse> rollbackRegistration(Long userId, Throwable originalError) {
         return userServiceClient.deleteUser(userId)
+                .onErrorResume(WebClientResponseException.NotFound.class, ex -> Mono.empty())
                 .retryWhen(Retry.backoff(2, Duration.ofMillis(200))
+                        .filter(this::isRetryable)
                         .doBeforeRetry(signal -> log.warn(
                                 "Retrying rollback deleteUser for userId={}, attempt={}",
                                 userId,
@@ -64,5 +68,12 @@ public class RegistrationServiceImpl implements RegistrationService {
                     return Mono.empty();
                 })
                 .then(Mono.error(originalError));
+    }
+
+    private boolean isRetryable(Throwable throwable) {
+        if (throwable instanceof WebClientResponseException responseException) {
+            return responseException.getStatusCode().is5xxServerError();
+        }
+        return throwable instanceof WebClientRequestException;
     }
 }
